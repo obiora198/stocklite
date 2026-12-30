@@ -3,10 +3,7 @@ import { useMemo, useState } from "react";
 import {
   LayoutDashboard,
   Package,
-  ClipboardList,
-  Settings,
   Search,
-  Bell,
   Plus,
   Pencil,
   Trash2,
