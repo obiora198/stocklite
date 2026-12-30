@@ -195,89 +195,38 @@ function App() {
 
         <div className="px-4 py-7">
           <p className="mb-4 px-3 text-[10px] font-bold uppercase tracking-[2px] text-slate-500">
-            Main Menu
+            WORKSPACE
           </p>
 
-          <nav className="space-y-2">
-            <a
-              href="#dashboard"
-              className="flex items-center gap-3 rounded-xl bg-violet-500 px-4 py-3 text-sm font-medium text-white"
-            >
-              <LayoutDashboard size={18} />
-              Dashboard
-            </a>
-            <a
-              href="#inventory"
-              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-slate-400 transition hover:bg-white/5 hover:text-white"
-            >
-              <Package size={18} />
-              Inventory
-            </a>
-            <a
-              href="#inventory"
-              className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-slate-400 transition hover:bg-white/5 hover:text-white"
-            >
-              <ClipboardList size={18} />
-              Products
-            </a>
-          </nav>
-        </div>
-
-        <div className="mt-auto border-t border-white/10 p-4">
           <a
-            href="#settings"
-            className="flex items-center gap-3 rounded-xl px-4 py-3 text-sm text-slate-400 hover:bg-white/5 hover:text-white"
+            href="#dashboard"
+            className="flex items-center gap-3 rounded-xl bg-violet-500 px-4 py-3 text-sm font-medium text-white"
           >
-            <Settings size={18} />
-            Settings
+            <LayoutDashboard size={18} />
+            Dashboard
           </a>
-          <div className="mt-5 flex items-center gap-3 rounded-xl bg-white/5 p-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-500 text-sm font-bold">
-              A
-            </div>
-            <div>
-              <p className="text-sm font-semibold">Admin User</p>
-              <p className="text-xs text-slate-400">Administrator</p>
-            </div>
-          </div>
         </div>
       </aside>
 
       {/* Main Content */}
       <main className="min-h-screen lg:ml-64">
         {/* Header */}
-        <header className="sticky top-0 z-20 flex h-20 items-center justify-between border-b border-slate-200 bg-white px-5 sm:px-8">
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setMobileMenu(true)}
-              className="rounded-lg p-2 hover:bg-slate-100 lg:hidden"
-              aria-label="Open menu"
-            >
-              <Menu size={21} />
-            </button>
-            <div>
-              <h1 className="text-lg font-bold text-slate-800">Dashboard</h1>
-              <p className="hidden text-xs text-slate-400 sm:block">
-                Welcome back! Here's your inventory overview.
-              </p>
-            </div>
-          </div>
+        <header className="sticky top-0 z-20 flex h-20 items-center border-b border-slate-200 bg-white px-5 sm:px-8">
+          <button
+            onClick={() => setMobileMenu(true)}
+            className="mr-3 rounded-lg p-2 hover:bg-slate-100 lg:hidden"
+            aria-label="Open menu"
+          >
+            <Menu size={21} />
+          </button>
 
-          <div className="flex items-center gap-3">
-            <button
-              className="relative rounded-xl border border-slate-200 p-2.5 text-slate-500 hover:bg-slate-50"
-              aria-label="Notifications"
-            >
-              <Bell size={19} />
-              <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-rose-500 ring-2 ring-white" />
-            </button>
-            <div className="hidden h-9 w-px bg-slate-200 sm:block" />
-            <div className="hidden items-center gap-2 sm:flex">
-              <div className="flex h-9 w-9 items-center justify-center rounded-full bg-violet-100 text-sm font-bold text-violet-700">
-                A
-              </div>
-              <span className="text-sm font-semibold">Admin</span>
-            </div>
+          <div>
+            <h1 className="text-lg font-bold text-slate-800">
+              Dashboard
+            </h1>
+            <p className="hidden text-xs text-slate-400 sm:block">
+              Manage your inventory in one place.
+            </p>
           </div>
         </header>
 
