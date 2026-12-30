@@ -1,5 +1,6 @@
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { productApi, type Product, type ProductInput } from "./services/api";
 import {
   LayoutDashboard,
   Package,
@@ -14,24 +15,7 @@ import {
   Menu,
 } from "lucide-react";
 
-type Product = {
-  id: number;
-  name: string;
-  sku: string;
-  category: string;
-  quantity: number;
-  price: number;
-};
 
-const initialProducts: Product[] = [
-  { id: 1, name: "Wireless Mouse", sku: "PRD-001", category: "Electronics", quantity: 45, price: 8500 },
-  { id: 2, name: "Mechanical Keyboard", sku: "PRD-002", category: "Electronics", quantity: 8, price: 32000 },
-  { id: 3, name: "Office Chair", sku: "PRD-003", category: "Furniture", quantity: 0, price: 85000 },
-  { id: 4, name: "USB-C Hub", sku: "PRD-004", category: "Accessories", quantity: 32, price: 12500 },
-  { id: 5, name: "Laptop Stand", sku: "PRD-005", category: "Accessories", quantity: 5, price: 18000 },
-  { id: 6, name: "Monitor 24 inch", sku: "PRD-006", category: "Electronics", quantity: 18, price: 145000 },
-  { id: 7, name: "Desk Lamp", sku: "PRD-007", category: "Furniture", quantity: 3, price: 22000 },
-];
 
 type Filter = "All" | "In Stock" | "Low Stock" | "Out of Stock";
 
@@ -49,7 +33,9 @@ function getStatus(quantity: number) {
 }
 
 function App() {
-  const [products, setProducts] = useState(initialProducts);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Filter>("All");
   const [showModal, setShowModal] = useState(false);
@@ -62,6 +48,24 @@ function App() {
     quantity: "0",
     price: "",
   });
+
+  useEffect(() => {
+    async function loadProducts() {
+      try {
+        setError("");
+        const data = await productApi.getAll();
+        setProducts(data);
+      } catch (err) {
+        setError(
+          err instanceof Error ? err.message : "Failed to load products."
+        );
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    loadProducts();
+  }, []);
 
   const totalUnits = products.reduce((sum, product) => sum + product.quantity, 0);
   const lowStock = products.filter(
@@ -114,7 +118,7 @@ function App() {
     setShowModal(true);
   }
 
-  function saveProduct(event: React.FormEvent<HTMLFormElement>) {
+  async function saveProduct(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     const quantity = Number(form.quantity);
@@ -128,42 +132,62 @@ function App() {
       !Number.isFinite(price) ||
       price < 0
     ) {
+      setError("Please enter valid product information.");
       return;
     }
 
-    if (editingProduct) {
-      setProducts((current) =>
-        current.map((product) =>
-          product.id === editingProduct.id
-            ? { ...product, ...form, quantity, price }
-            : product
-        )
-      );
-    } else {
-      if (products.some((product) => product.sku.toLowerCase() === form.sku.trim().toLowerCase())) {
-        window.alert("A product with this SKU already exists.");
-        return;
+    const productData: ProductInput = {
+      name: form.name.trim(),
+      sku: form.sku.trim(),
+      category: form.category,
+      quantity,
+      price,
+    };
+
+    try {
+      setError("");
+
+      if (editingProduct) {
+        const updatedProduct = await productApi.update(
+          editingProduct.id,
+          productData
+        );
+
+        setProducts((current) =>
+          current.map((product) =>
+            product.id === updatedProduct.id ? updatedProduct : product
+          )
+        );
+      } else {
+        const createdProduct = await productApi.create(productData);
+
+        setProducts((current) => [createdProduct, ...current]);
       }
 
-      setProducts((current) => [
-        {
-          id: Math.max(0, ...current.map((product) => product.id)) + 1,
-          name: form.name.trim(),
-          sku: form.sku.trim(),
-          category: form.category,
-          quantity,
-          price,
-        },
-        ...current,
-      ]);
+      setShowModal(false);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to save product."
+      );
     }
-
-    setShowModal(false);
   }
 
-  function deleteProduct(id: number) {
-    if (window.confirm("Are you sure you want to delete this product?")) {
-      setProducts((current) => current.filter((product) => product.id !== id));
+  async function deleteProduct(id: number) {
+    if (!window.confirm("Are you sure you want to delete this product?")) {
+      return;
+    }
+
+    try {
+      setError("");
+      await productApi.delete(id);
+
+      setProducts((current) =>
+        current.filter((product) => product.id !== id)
+      );
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to delete product."
+      );
     }
   }
 
@@ -246,6 +270,18 @@ function App() {
               Add Product
             </button>
           </section>
+
+          {error && (
+            <div className="flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-700">
+              <span>{error}</span>
+              <button
+                onClick={() => setError("")}
+                aria-label="Dismiss error"
+              >
+                <X size={18} />
+              </button>
+            </div>
+          )}
 
           {/* Statistics */}
           <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -355,61 +391,79 @@ function App() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {filteredProducts.map((product) => {
-                    const status = getStatus(product.quantity);
+                  {loading ? (
+                    <tr>
+                      <td colSpan={7} className="py-16 text-center text-sm text-slate-400">
+                        Loading inventory...
+                      </td>
+                    </tr>
+                  ) : (
+                    filteredProducts.map((product) => {
+                      const status = getStatus(product.quantity);
 
-                    return (
-                      <tr key={product.id} className="transition hover:bg-slate-50/70">
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-3">
-                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
-                              <Package size={19} />
+                      return (
+                        <tr
+                          key={product.id}
+                          className="transition hover:bg-slate-50/70"
+                        >
+                          <td className="px-6 py-4">
+                            <div className="flex items-center gap-3">
+                              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-violet-50 text-violet-600">
+                                <Package size={19} />
+                              </div>
+                              <span className="text-sm font-semibold text-slate-700">
+                                {product.name}
+                              </span>
                             </div>
-                            <span className="text-sm font-semibold text-slate-700">
-                              {product.name}
-                            </span>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 text-xs font-medium text-slate-500">
-                          {product.sku}
-                        </td>
-                        <td className="px-6 py-4 text-sm text-slate-500">
-                          {product.category}
-                        </td>
-                        <td className="px-6 py-4 text-sm font-semibold text-slate-700">
-                          {product.quantity}
-                        </td>
-                        <td className="px-6 py-4 text-sm text-slate-600">
-                          {currency(product.price)}
-                        </td>
-                        <td className="px-6 py-4">
-                          <StatusBadge status={status} />
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-1">
-                            <button
-                              onClick={() => openEditModal(product)}
-                              className="rounded-lg p-2 text-slate-400 hover:bg-violet-50 hover:text-violet-600"
-                              aria-label={`Edit ${product.name}`}
-                            >
-                              <Pencil size={16} />
-                            </button>
-                            <button
-                              onClick={() => deleteProduct(product.id)}
-                              className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
-                              aria-label={`Delete ${product.name}`}
-                            >
-                              <Trash2 size={16} />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                          </td>
+
+                          <td className="px-6 py-4 text-xs font-medium text-slate-500">
+                            {product.sku}
+                          </td>
+
+                          <td className="px-6 py-4 text-sm text-slate-500">
+                            {product.category}
+                          </td>
+
+                          <td className="px-6 py-4 text-sm font-semibold text-slate-700">
+                            {product.quantity}
+                          </td>
+
+                          <td className="px-6 py-4 text-sm text-slate-600">
+                            {currency(product.price)}
+                          </td>
+
+                          <td className="px-6 py-4">
+                            <StatusBadge status={status} />
+                          </td>
+
+                          <td className="px-6 py-4">
+                            <div className="flex items-center gap-1">
+                              <button
+                                onClick={() => openEditModal(product)}
+                                className="rounded-lg p-2 text-slate-400 hover:bg-violet-50 hover:text-violet-600"
+                                aria-label={`Edit ${product.name}`}
+                              >
+                                <Pencil size={16} />
+                              </button>
+
+                              <button
+                                onClick={() => deleteProduct(product.id)}
+                                className="rounded-lg p-2 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                aria-label={`Delete ${product.name}`}
+                              >
+                                <Trash2 size={16} />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
 
-              {filteredProducts.length === 0 && (
+              {!loading && filteredProducts.length === 0 && (
                 <div className="py-14 text-center">
                   <Package className="mx-auto mb-3 text-slate-300" size={32} />
                   <p className="text-sm font-semibold text-slate-600">
